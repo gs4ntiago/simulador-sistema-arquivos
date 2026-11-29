@@ -267,3 +267,13 @@ class Memory:
         if show_byte:
             lines.append(f"Byte {'gravado' if value is not None else 'lido'}: {frame.data[offset]}.")
         return "\n".join(lines)
+
+    def translate_segment(self, p, offset):
+        """Traduz deslocamento lógico de um processo crítico por base/limite."""
+        if p.base is None:
+            raise FileSystemError("O processo usa paginação; informe --page para traduzir o endereço.")
+        if not 0 <= offset < p.size:
+            raise FileSystemError("Deslocamento fora do limite do segmento do processo.")
+        physical = p.base + offset
+        return (f"Segmento PID {p.pid} ({p.name}): base={p.base}, limite={p.size} bytes.\n"
+                f"Deslocamento lógico: {offset} -> endereço físico absoluto: {physical}.")
