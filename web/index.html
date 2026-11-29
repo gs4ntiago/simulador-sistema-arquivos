@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1120">
+  <title>SO Modular Lab — Simulador de Sistemas Operacionais</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#inicio" aria-label="SO Modular Lab início">
+        <span class="brand-mark">SO</span>
+        <span><strong>SO Modular Lab</strong><small>Simulador de Sistemas Operacionais</small></span>
+      </a>
+      <div class="top-meta"><span class="live-dot"></span> DEMONSTRAÇÃO INTERATIVA <span class="divider">|</span> 5 ETAPAS</div>
+    </header>
+
+    <main>
+      <section class="hero" id="inicio">
+        <div class="hero-copy">
+          <p class="eyebrow">PROJETO MODULAR · SISTEMAS OPERACIONAIS</p>
+          <h1>Por dentro de um<br><span>sistema operacional.</span></h1>
+          <p class="hero-lead">Explore como arquivos, disco, segurança, memória e processos trabalham juntos em um simulador didático.</p>
+          <div class="hero-actions">
+            <button class="button primary" data-go="s1">Começar exploração <span aria-hidden="true">↗</span></button>
+            <a class="button secondary" href="https://github.com/gs4ntiago/simulador-sistema-arquivos" target="_blank" rel="noreferrer">Ver código no GitHub <span aria-hidden="true">↗</span></a>
+          </div>
+          <p class="local-note"><span class="note-icon">i</span> Simulação educacional no navegador. Não altera arquivos nem configurações reais do computador.</p>
+        </div>
+        <div class="hero-visual" aria-hidden="true">
+          <div class="orbit orbit-a"></div><div class="orbit orbit-b"></div>
+          <div class="core-chip"><span>SO</span><small>KERNEL</small></div>
+          <div class="orbit-node node-files"><b>01</b><span>ARQUIVOS</span></div>
+          <div class="orbit-node node-io"><b>02</b><span>DISCO</span></div>
+          <div class="orbit-node node-sec"><b>03</b><span>SEGURANÇA</span></div>
+          <div class="orbit-node node-mem"><b>04</b><span>MEMÓRIA</span></div>
+          <div class="orbit-node node-proc"><b>05</b><span>PROCESSOS</span></div>
+        </div>
+      </section>
+
+      <section class="stage-nav-wrap" aria-label="Etapas do simulador">
+        <div class="stage-nav" role="tablist">
+          <button class="stage-tab active" id="tab-s1" role="tab" aria-selected="true" aria-controls="s1" data-tab="s1"><span>01</span><b>Sistema de arquivos</b></button>
+          <button class="stage-tab" id="tab-s2" role="tab" aria-selected="false" aria-controls="s2" data-tab="s2"><span>02</span><b>E/S e armazenamento</b></button>
+          <button class="stage-tab" id="tab-s3" role="tab" aria-selected="false" aria-controls="s3" data-tab="s3"><span>03</span><b>Segurança</b></button>
+          <button class="stage-tab" id="tab-s4" role="tab" aria-selected="false" aria-controls="s4" data-tab="s4"><span>04</span><b>Memória</b></button>
+          <button class="stage-tab" id="tab-s5" role="tab" aria-selected="false" aria-controls="s5" data-tab="s5"><span>05</span><b>Processos</b></button>
+        </div>
+      </section>
+
+      <section class="workspace">
+        <article class="stage-panel active" id="s1" role="tabpanel" aria-labelledby="tab-s1">
+          <div class="panel-heading"><div><p class="eyebrow">ETAPA 01 · ORGANIZAÇÃO LÓGICA E FÍSICA</p><h2>Sistema de arquivos</h2><p>Crie diretórios e arquivos, acompanhe os blocos e observe a fragmentação.</p></div><button class="button subtle" id="fsDemo">Carregar demonstração</button></div>
+          <div class="two-col">
+            <section class="card form-card"><h3>Operação</h3><form id="fsForm" class="form-grid">
+              <label>Ação<select id="fsAction"><option value="mkdir">Criar diretório</option><option value="create">Criar arquivo</option><option value="write">Gravar conteúdo</option><option value="read">Ler arquivo</option><option value="remove">Remover arquivo</option></select></label>
+              <label>Caminho<input id="fsPath" value="/sistema/logs/app.log" autocomplete="off"></label>
+              <label id="fsSizeLabel">Tamanho (bytes)<input id="fsSize" type="number" min="0" value="10240"></label>
+              <label id="fsContentLabel" class="hidden">Conteúdo<input id="fsContent" value="Registro de inicialização"></label>
+              <button class="button primary" type="submit">Executar operação</button>
+            </form><div class="console-output" id="fsLog" aria-live="polite">Pronto. Tente criar um diretório ou carregue a demonstração.</div></section>
+            <section class="card"><div class="card-title-row"><h3>Árvore de diretórios</h3><span class="mini-tag">MEMÓRIA LÓGICA</span></div><div id="fsTree" class="tree-view"></div></section>
+          </div>
+          <section class="card disk-map-card"><div class="card-title-row"><div><h3>Mapa de blocos do disco</h3><p class="muted">I = metadados do i-node · D = dados · vazio = livre</p></div><div class="stats-inline"><span id="fsUsage">0 / 64 blocos</span><span id="fsFragmentation">Fragmentação interna: 0 B</span></div></div><div id="fsBlocks" class="block-grid"></div></section>
+        </article>
+
+        <article class="stage-panel" id="s2" role="tabpanel" aria-labelledby="tab-s2" hidden>
+          <div class="panel-heading"><div><p class="eyebrow">ETAPA 02 · FILA DE REQUISIÇÕES E REDUNDÂNCIA</p><h2>Entrada/saída e armazenamento</h2><p>Compare algoritmos de atendimento e veja como a paridade protege dados no RAID 5.</p></div></div>
+          <div class="two-col">
+            <section class="card form-card"><h3>Escalonamento do disco</h3><div class="form-grid">
+              <label>Algoritmo<select id="diskAlgo"><option value="sstf">SSTF — menor deslocamento próximo</option><option value="fcfs">FCFS — ordem de chegada</option></select></label>
+              <label>Posição inicial da cabeça<input id="diskHead" type="number" min="0" value="53"></label>
+              <label class="span-2">Fila de trilhas<input id="diskQueue" value="98, 183, 37, 122, 14"></label>
+              <button class="button primary" id="runDisk">Escalonar requisições</button>
+            </div><div id="diskResult" class="console-output">A fila padrão demonstra SSTF: 37 → 14 → 98 → 122 → 183.</div></section>
+            <section class="card"><div class="card-title-row"><h3>Movimento da cabeça</h3><span class="mini-tag">HDD</span></div><div id="diskTrack" class="track-view"><div class="track-line"></div><div id="track-head" class="track-head" style="left:22%"><span>53</span></div><div class="track-caption"><span>trilha 0</span><span>trilha 200</span></div></div><div class="metric-row"><div><strong id="diskMovement">—</strong><span>trilhas percorridas</span></div><div><strong id="diskOrder">—</strong><span>ordem de atendimento</span></div></div></section>
+          </div>
+          <section class="card raid-card"><div class="card-title-row"><div><h3>RAID 5 · tolerância a uma falha</h3><p class="muted">A paridade XOR permite reconstruir um bloco quando um disco fica indisponível.</p></div><span class="status-pill good" id="raidStatus">3 discos operacionais</span></div><div class="raid-disks" id="raidDisks"></div><div class="raid-actions"><label>Disco<select id="raidTarget"><option value="1">Disco 1</option><option value="2">Disco 2</option><option value="3">Disco 3</option></select></label><button class="button secondary" id="failDisk">Simular falha</button><button class="button subtle" id="rebuildDisk">Reconstruir disco</button></div><div id="raidLog" class="console-output compact">Sem falhas detectadas.</div></section>
+        </article>
+
+        <article class="stage-panel" id="s3" role="tabpanel" aria-labelledby="tab-s3" hidden>
+          <div class="panel-heading"><div><p class="eyebrow">ETAPA 03 · IDENTIDADE, ACESSO E INTEGRIDADE</p><h2>Segurança e proteção</h2><p>Veja como identidade e permissões mudam o resultado de uma operação.</p></div><span class="status-pill warn">visualização didática</span></div>
+          <div class="two-col">
+            <section class="card form-card"><h3>Sessão simulada</h3><div class="identity-card"><div class="avatar" id="secAvatar">?</div><div><strong id="secUser">visitante</strong><span id="secMode">MODO_USUARIO</span></div><span class="status-pill" id="secSession">DESLOGADO</span></div><div class="form-grid"><label>Identidade<select id="secIdentity"><option value="visitor">Visitante</option><option value="ana">Ana · usuário</option><option value="root">Root · administrador</option></select></label><button class="button primary" id="secLogin">Entrar na sessão</button><label class="span-2">Caminho protegido<input id="secPath" value="/sistema/config.sys"></label><button class="button secondary" id="secRead">Tentar leitura</button><button class="button subtle" id="secAudit">Registrar evento de auditoria</button></div><div id="secLog" class="console-output">A sessão inicia como visitante. Selecione uma identidade para demonstrar o controle de acesso.</div></section>
+            <section class="card"><div class="card-title-row"><h3>Modelo de permissões</h3><span class="mini-tag">750</span></div><div class="permission-table"><div class="perm-head"><span>Classe</span><span>Permissão</span><span>Resultado</span></div><div><b>Proprietário</b><code>rwx</code><span class="allow">ler · gravar · executar</span></div><div><b>Grupo</b><code>r-x</code><span class="allow">ler · executar</span></div><div><b>Outros</b><code>---</code><span class="deny">acesso negado</span></div></div><div class="security-callout"><strong>Camada Python completa</strong><p>O simulador original implementa PBKDF2, permissões, criptografia autenticada, hashes de integridade e auditoria em <code>filesystem/security.py</code>.</p><a href="https://github.com/gs4ntiago/simulador-sistema-arquivos/blob/main/filesystem/security.py" target="_blank" rel="noreferrer">Abrir implementação ↗</a></div></section>
+          </div>
+        </article>
+
+        <article class="stage-panel" id="s4" role="tabpanel" aria-labelledby="tab-s4" hidden>
+          <div class="panel-heading"><div><p class="eyebrow">ETAPA 04 · RAM, PÁGINAS VIRTUAIS E SWAP</p><h2>Gerenciamento de memória</h2><p>Referencie páginas e compare LRU com Segunda Chance para observar substituições.</p></div><button class="button subtle" id="memReset">Limpar memória</button></div>
+          <div class="two-col">
+            <section class="card form-card"><h3>Sequência de referências</h3><div class="form-grid"><label>Quantidade de molduras<input id="memFrameCount" type="number" min="2" max="8" value="3"></label><label>Algoritmo<select id="memAlgo"><option value="lru">LRU</option><option value="second">Segunda Chance</option></select></label><label class="span-2">Páginas acessadas, na ordem<input id="memSequence" value="2, 7, 4, 2, 1, 7, 5"></label><button class="button primary" id="runMemory">Executar referências</button></div><div id="memResult" class="console-output">Cada referência registra HIT ou PAGE FAULT e atualiza o histórico da moldura.</div></section>
+            <section class="card"><div class="card-title-row"><h3>Molduras dinâmicas</h3><span class="mini-tag" id="memPolicy">LRU</span></div><div class="frame-list" id="frameList"></div><div class="metric-row"><div><strong id="memFaults">0</strong><span>page faults</span></div><div><strong id="memHits">0</strong><span>hits</span></div><div><strong id="memSwap">0</strong><span>trocas para swap</span></div></div></section>
+          </div>
+          <div class="concept-strip"><div><span class="concept-icon">P</span><b>Endereço virtual</b><small>PID + número da página</small></div><span class="concept-arrow">→</span><div><span class="concept-icon">F</span><b>Tradução</b><small>tabela de páginas</small></div><span class="concept-arrow">→</span><div><span class="concept-icon">R</span><b>Endereço físico</b><small>moldura na RAM</small></div><span class="concept-arrow">→</span><div><span class="concept-icon">S</span><b>Swap</b><small>página removida</small></div></div>
+        </article>
+
+        <article class="stage-panel" id="s5" role="tabpanel" aria-labelledby="tab-s5" hidden>
+          <div class="panel-heading"><div><p class="eyebrow">ETAPA 05 · ESCALONAMENTO, THREADS E MÉTRICAS</p><h2>Gerenciamento de processos</h2><p>Crie processos, configure burst/prioridade e execute a fila Priority-RR com quantum.</p></div><button class="button subtle" id="procDemo">Carregar cenário de exemplo</button></div>
+          <div class="two-col">
+            <section class="card form-card"><h3>Novo processo</h3><form id="procForm" class="form-grid">
+              <label>Nome<input id="procName" value="App_Web" required></label><label>Burst (ms)<input id="procBurst" type="number" min="1" value="8" required></label><label>Prioridade<input id="procPriority" type="number" min="1" value="1" required></label><label>Perfil de I/O<select id="procIo"><option value="none">Sem syscall</option><option value="scheduled">Syscall agendada</option><option value="random">Evento aleatório</option></select></label><label id="procAtLabel">Instante da syscall (ms)<input id="procAt" type="number" min="1" value="3"></label><label id="procIoDurationLabel">Duração da E/S (ms)<input id="procIoDuration" type="number" min="0" value="4"></label><button class="button secondary" type="submit">Adicionar à fila</button><label>Quantum (ms)<input id="procQuantum" type="number" min="1" value="2"></label><button class="button primary span-2" id="runScheduler" type="button">Executar escalonador</button>
+            </form><div id="procLog" class="console-output">Fila vazia. Carregue o cenário ou crie um processo.</div></section>
+            <section class="card"><div class="card-title-row"><h3>Fila de prontos</h3><span class="mini-tag">PRIORIDADE → RR</span></div><div id="readyQueue" class="process-list empty-state">Nenhum processo cadastrado.</div><div class="metric-row"><div><strong id="contextSwitches">0</strong><span>trocas de contexto</span></div><div><strong id="cpuUsage">0%</strong><span>uso de CPU</span></div></div></section>
+          </div>
+          <section class="card mutex-card"><div class="card-title-row"><div><h3>Concorrência e exclusão mútua</h3><p class="muted">Demonstração por eventos de duas threads disputando o mesmo mutex.</p></div><button class="button secondary" id="mutexDemo">Executar disputa T1 × T2</button></div><div id="mutexLog" class="mutex-timeline"><span class="muted">A sequência exibirá aquisição, bloqueio e transferência do mutex.</span></div></section>
+          <section class="card metrics-card"><div class="card-title-row"><div><h3>Métricas por processo</h3><p class="muted">WT = tempo de espera · TAT = turnaround</p></div></div><div id="metricsTable" class="metrics-table"><div class="metrics-head"><span>Processo</span><span>Prioridade</span><span>WT</span><span>TAT</span><span>Estado</span></div><div class="empty-row">Execute a simulação para calcular as métricas.</div></div></section>
+        </article>
+      </section>
+
+      <section class="bottom-banner"><div><p class="eyebrow">CÓDIGO-FONTE E EXECUÇÃO LOCAL</p><h2>Quer explorar a implementação completa?</h2><p>O simulador Python inclui CLI, testes e os modelos detalhados de armazenamento, segurança e memória.</p></div><div class="banner-actions"><a class="button primary" href="https://github.com/gs4ntiago/simulador-sistema-arquivos" target="_blank" rel="noreferrer">Abrir repositório ↗</a><span>Local: <code>python3 main.py --memory</code></span></div></section>
+    </main>
+    <footer><span>SO Modular Lab · Projeto de Sistemas Operacionais</span><span>Simulação didática · Etapas 1 a 5</span></footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
