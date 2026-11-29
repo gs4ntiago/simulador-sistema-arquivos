@@ -1,5 +1,6 @@
 """Etapa 4: RAM contígua, paginação por demanda e swap no disco da Etapa 2."""
 from dataclasses import dataclass, field
+import random
 
 from .core import FileSystemError
 
@@ -19,6 +20,19 @@ class Process:
     slots: list[int] = field(default_factory=list)
     table: dict[int, int] = field(default_factory=dict)
     on_disk: set[int] = field(default_factory=set)
+    burst: int = 1
+    priority: int = 1
+    kind: str = "normal"
+    syscall_at: int | None = None
+    io_duration: int = 0
+    random_io: bool = False
+    random_io_at: int | None = None
+    state: str = "NOVO"
+    block_reason: str | None = None
+    cpu_used: int = 0
+    wait_time: int = 0
+    arrival: int = 0
+    finish: int | None = None
 
 
 @dataclass
@@ -62,12 +76,23 @@ class Memory:
         if end < self.reserved_size:
             yield end, self.reserved_size, None
 
-    def create(self, name, size, kind, owner):
+    def create(self, name, size, kind, owner, burst=1, priority=1,
+               syscall_at=None, io_duration=0, random_io=False):
         if not name.strip() or name == KERNEL or name in self.processes:
             raise FileSystemError("Nome de processo vazio, reservado ou já utilizado.")
         if size <= 0:
             raise FileSystemError("O processo deve ocupar pelo menos um byte.")
+        if burst <= 0 or priority <= 0 or io_duration < 0:
+            raise FileSystemError("Burst/prioridade devem ser positivos e duração de E/S não negativa.")
+        if syscall_at is not None and not 0 < syscall_at <= burst:
+            raise FileSystemError("A syscall deve ocorrer entre o primeiro e o último milissegundo do burst.")
         p = Process(self.next_pid, name, size, owner)
+        p.burst, p.priority = burst, priority
+        p.kind = kind
+        p.syscall_at, p.io_duration, p.random_io = syscall_at, io_duration, random_io
+        if random_io:
+            # Pseudoaleatório por PID: os exemplos se repetem sem fixar o evento no meio do burst.
+            p.random_io_at = random.Random(p.pid).randint(1, burst)
         if kind == "critical":
             holes = [(a, b) for a, b, label in self.reserved_map() if label is None]
             p.base = next((a for a, b in holes if b - a >= size), None)
@@ -93,7 +118,10 @@ class Memory:
             raise FileSystemError("Tipo de processo inválido.")
         self.processes[name] = p
         self.next_pid += 1
-        return f"Processo {name!r} criado (PID {p.pid}). {info}"
+        io_info = (f"Syscall agendada em t={syscall_at} (E/S {io_duration} ms)." if syscall_at is not None
+                   else "Syscall aleatória habilitada." if random_io else "Sem syscall agendada.")
+        return (f"Processo {name!r} criado (PID {p.pid}, prioridade {priority}, burst {burst} ms). "
+                f"Estado inicial: NOVO. {io_info} {info}")
 
     def lookup(self, name):
         if name not in self.processes:
@@ -143,14 +171,26 @@ class Memory:
         swapped = sum(len(p.on_disk) for p in normal)
         resident_waste = sum(len(p.slots) * PAGE_SIZE - p.size for p in normal
                              if len(p.slots) - 1 in p.table)
-        return (f"RAM dinâmica: {used}/{len(self.frames)} molduras "
+        lines = [f"RAM dinâmica: {used}/{len(self.frames)} molduras "
                 f"({used * PAGE_SIZE}/{len(self.frames) * PAGE_SIZE} bytes).\n"
                 f"Memória virtual: {real} bytes solicitados; {pages * PAGE_SIZE} bytes em páginas.\n"
                 f"Fragmentação interna: {pages * PAGE_SIZE - real} bytes virtuais; "
                 f"{resident_waste} bytes na RAM.\n"
                 f"Swap: {swapped} página(s) em disco; {pages}/{self.swap_pages} slots comprometidos.\n"
                 f"Política: {self.policy}. Acessos: {self.clock}. "
-                f"Page faults: {self.faults}. Substituições: {self.evictions}.")
+                f"Page faults: {self.faults}. Substituições: {self.evictions}."]
+        lines.append(f"Molduras dinâmicas: {used} ocupadas, {len(self.frames) - used} livres.")
+        lines.append("Molduras residentes (F | processo/página | último acesso LRU):")
+        resident = 0
+        for index, frame in enumerate(self.frames):
+            if frame is None:
+                continue
+            number = self.reserved_size // PAGE_SIZE + index
+            resident += 1
+            lines.append(f"F{number}: PID {frame.process.pid}/P{frame.page} | t={frame.last_used}")
+        if resident == 0:
+            lines.append("Nenhuma moldura residente.")
+        return "\n".join(lines)
 
     def _swap_blocks(self, slot):
         block_size = self.fs.block_size
