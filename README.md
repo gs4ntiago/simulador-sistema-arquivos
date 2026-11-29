@@ -1,18 +1,19 @@
 # Projeto de Sistemas Operacionais
 
-Projeto didático que simula componentes de um sistema operacional em quatro
+Projeto didático que simula componentes de um sistema operacional em cinco
 etapas cumulativas: organização do armazenamento, entrada e saída (E/S) de disco,
-segurança e gerenciamento de memória. Desenvolvido em Python 3.10 ou superior, sem dependências externas.
+segurança, gerenciamento de memória e escalonamento de processos. Desenvolvido em Python 3.10 ou superior, sem dependências externas.
 O armazenamento e o estado do simulador ficam em memória durante a execução.
 
-**Etapa atual: 4 — Gerenciamento de memória.**
+**Etapa atual: 5 — Escalonamento de processos.**
 
 | Etapa | Tema | Como executar |
 | --- | --- | --- |
 | 1 | Sistema de arquivos, i-nodes e alocação de blocos | `python3 main.py` |
 | 2 | E/S de disco, escalonamento, SSD e RAID 5 | `python3 -m filesystem.disk_io` |
 | 3 | Modos de execução, autenticação, permissões, criptografia e integridade | `python3 main.py --security` |
-| 4 (atual) | RAM reservada, memória virtual, swap e compactação | `python3 main.py --memory` |
+| 4 | RAM reservada, memória virtual, swap e compactação | `python3 main.py --memory` |
+| 5 (atual) | Prioridades, Round-Robin, syscalls, mutex e métricas | `python3 main.py --memory` |
 
 Execute os comandos a partir da raiz do projeto.
 
@@ -296,7 +297,49 @@ Cada página lógica recebe um slot na partição de swap ao criar o processo. A
 
 `memory_status --reserved` mostra as lacunas e o maior bloco livre. `memory_status --virtual` distingue os bytes solicitados, a capacidade arredondada para páginas, o desperdício nas molduras residentes e as páginas enviadas ao disco. Use `memory_status` para consultar as duas regiões.
 
+O relatório virtual também mostra quantas molduras dinâmicas estão ocupadas e
+livres, o processo/página de cada moldura residente e o último acesso usado
+pelo LRU. Durante
+`schedule`, cada instrução mostra se a referência foi HIT ou PAGE FAULT e qual
+moldura foi acessada.
+
 Para combinar a memória com a segurança da Etapa 3, inicie com `--memory --security` e faça login. Cada usuário pode criar e acessar seus processos normais. O root pode operar sobre qualquer processo, criar processos críticos, ver o mapa reservado e executar a compactação.
+
+### Escalonamento de processos e perfil de E/S
+
+No modo `--memory`, os processos também podem receber burst de CPU, prioridade
+e uma syscall de E/S. `schedule` executa prioridade fixa (número menor tem
+prioridade maior) e Round-Robin entre processos da mesma prioridade. Cada
+milissegundo executado gera uma referência virtual para processos paginados;
+isso atualiza os contadores da política de substituição e pode causar page
+faults e trocas com o swap configurado.
+
+```text
+create_process --name App_Web --size 8KB --type normal --burst 8ms --priority 1 --syscall "read_disk at 3ms (duration: 4ms)"
+create_process --name App_Render --size 5KB --type normal --burst 5ms --priority 2 --syscall random --io-duration 2ms
+schedule --quantum 2ms
+memory_status --virtual
+```
+
+O ciclo de vida registra NOVO, PRONTO, EXECUTANDO, BLOQUEADO e CONCLUÍDO. Uma
+syscall agendada bloqueia o processo ao atingir o número especificado de
+milissegundos de CPU. `--syscall random` escolhe um instante pseudoaleatório
+reproduzível por PID dentro do burst. O relatório mostra a linha do tempo, tempo de espera (WT),
+turnaround (TAT), trocas de contexto e utilização da CPU. Acesso a mutex pode
+ser demonstrado com eventos incluídos na linha do tempo:
+
+```text
+thread_event --process App_Render --thread T1 --mutex Buffer --at 1 --action lock
+thread_event --process App_Render --thread T2 --mutex Buffer --at 2 --action lock
+thread_event --process App_Render --thread T1 --mutex Buffer --at 4 --action unlock
+schedule --quantum 2
+```
+
+Se o mutex estiver ocupado, o processo que disputa fica bloqueado e volta a
+PRONTO quando o dono libera o mutex. `mutex_lock --process NOME --thread T1
+--mutex NOME` e `mutex_unlock --mutex NOME` também permitem operações diretas
+no terminal. O relatório calcula utilização da CPU considerando intervalos
+ociosos durante E/S e eventos.
 
 ## Estrutura do projeto
 
@@ -305,6 +348,7 @@ Para combinar a memória com a segurança da Etapa 3, inicie com `--memory --sec
 - `filesystem/disk_io.py` — E/S, escalonamento e RAID 5 da Etapa 2.
 - `filesystem/security.py` — identidade, permissões, criptografia e auditoria da Etapa 3.
 - `filesystem/memory.py` e `filesystem/memory_cli.py` — gerência de memória e comandos da Etapa 4.
+- `filesystem/process_scheduler.py` — escalonamento Priority-RR, E/S, mutex e métricas da Etapa 5.
 - `main.py` — terminal básico, com opções `--security` e `--memory` para as etapas integradas.
 - `exemplo.txt` — roteiro de comandos da Etapa 1.
 
