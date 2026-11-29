@@ -122,12 +122,22 @@ class SecureFileSystem(IOFileSystem):
         account = self.accounts.get(self.user)
         if not account and required & 2:
             return False
-        shift = 0
         if self.user == node.owner:
-            shift = 6
-        elif account and node.group in account.groups:
-            shift = 3
-        return ((node.mode >> shift) & required) == required
+            return (((node.mode >> 6) & required) == required)
+        users = getattr(node, "acl_users", {})
+        groups = getattr(node, "acl_groups", {})
+        mask = getattr(node, "acl_mask", 0o7)
+        if self.user in users:
+            return ((users[self.user] & mask & required) == required)
+        matching_groups = [bits for name, bits in groups.items()
+                           if account and name in account.groups]
+        owning_group = bool(account and node.group in account.groups)
+        if matching_groups or owning_group:
+            group_bits = (node.mode >> 3) & 0o7 if owning_group else 0
+            for bits in matching_groups:
+                group_bits |= bits
+            return ((group_bits & mask & required) == required)
+        return ((node.mode & required) == required)
 
     def check_access(self, node, required):
         if self._allowed(node, required):
@@ -155,7 +165,56 @@ class SecureFileSystem(IOFileSystem):
         node.owner = self.user
         node.group = self.accounts[self.user].primary
         node.mode = 0o755 if directory else 0o644
+        node.acl_users = {}
+        node.acl_groups = {}
+        node.acl_mask = 0o7
         return node
+
+    @staticmethod
+    def _acl_bits(permission):
+        if not re.fullmatch(r"[r-][w-][x-]", permission):
+            raise FileSystemError("Permissão ACL deve usar três posições, como rwx, r-x ou r--.")
+        return ((4 if permission[0] == "r" else 0)
+                | (2 if permission[1] == "w" else 0)
+                | (1 if permission[2] == "x" else 0))
+
+    def set_acl(self, path, users=(), groups=(), mask=None):
+        node = self.resolve(path)
+        if self.user != node.owner:
+            self.require_root("setfacl")
+        parsed_users, parsed_groups = {}, {}
+        for entry in users:
+            name, sep, permission = entry.partition(":")
+            if not sep or name not in self.accounts:
+                raise FileSystemError(f"Usuário ACL desconhecido ou entrada inválida: {entry!r}.")
+            parsed_users[name] = self._acl_bits(permission)
+        for entry in groups:
+            name, sep, permission = entry.partition(":")
+            if not sep or name not in self.groups:
+                raise FileSystemError(f"Grupo ACL desconhecido ou entrada inválida: {entry!r}.")
+            parsed_groups[name] = self._acl_bits(permission)
+        if not parsed_users and not parsed_groups and mask is None:
+            raise FileSystemError("Informe ao menos uma entrada --user/--group ou --mask.")
+        node.acl_users.update(parsed_users)
+        node.acl_groups.update(parsed_groups)
+        if mask is not None:
+            node.acl_mask = self._acl_bits(mask)
+        self._record(f"setfacl {node.path!r}")
+
+    def get_acl(self, path):
+        node = self.resolve(path)
+        users = getattr(node, "acl_users", {})
+        groups = getattr(node, "acl_groups", {})
+        mask = getattr(node, "acl_mask", 0o7)
+        show = lambda bits: "".join(("r" if bits & 4 else "-",
+                                    "w" if bits & 2 else "-",
+                                    "x" if bits & 1 else "-"))
+        lines = [f"# {node.path}", f"user::{show((node.mode >> 6) & 7)}",
+                 f"group::{show((node.mode >> 3) & 7)}"]
+        lines.extend(f"user:{name}:{show(bits)}" for name, bits in sorted(users.items()))
+        lines.extend(f"group:{name}:{show(bits)}" for name, bits in sorted(groups.items()))
+        lines.extend([f"mask::{show(mask)}", f"other::{show(node.mode & 7)}"])
+        return "\n".join(lines)
 
     def chmod(self, path, mode):
         node = self.resolve(path)
@@ -328,6 +387,12 @@ class SecurityShell(Shell):
             command.add_argument("path")
             command.add_argument("--key")
         commands.add_parser("antivirus_scan").add_argument("path", nargs="?", default="/")
+        acl = commands.add_parser("setfacl")
+        acl.add_argument("path")
+        acl.add_argument("--user", action="append", default=[])
+        acl.add_argument("--group", action="append", default=[])
+        acl.add_argument("--mask")
+        commands.add_parser("getfacl").add_argument("path")
         for name in ("logout", "whoami", "audit_log"):
             commands.add_parser(name)
 
@@ -347,7 +412,8 @@ class SecurityShell(Shell):
         words = shlex.split(line, comments=True)
         security_commands = {
             "login", "logout", "whoami", "groupadd", "useradd", "chmod", "chown",
-            "read", "read_file", "encrypt_file", "decrypt_file", "antivirus_scan", "audit_log",
+            "setfacl", "getfacl", "read", "read_file", "encrypt_file", "decrypt_file",
+            "antivirus_scan", "audit_log",
         }
         if not words or words[0] not in security_commands:
             result = super().execute(line)
@@ -357,6 +423,8 @@ class SecurityShell(Shell):
                     "  login --user <nome> | logout | whoami\n"
                     "  groupadd <grupo> | useradd <nome> --group <grupo> [--supplementary <grupo>]\n"
                     "  chmod <octal> <caminho> | chown <usuário>:<grupo> <caminho>\n"
+                    "  setfacl <caminho> [--user usuário:rwx] [--group grupo:r-x] [--mask r-x]\n"
+                    "  getfacl <caminho>\n"
                     "  read_file <caminho> [--key <chave>]\n"
                     "  encrypt_file <caminho> [--key <chave>] | decrypt_file <caminho> [--key <chave>]\n"
                     "  antivirus_scan [caminho] | audit_log"
@@ -385,6 +453,11 @@ class SecurityShell(Shell):
         elif command == "chown":
             owner, _, group = args.owner_group.partition(":")
             fs.chown(args.path, owner, group)
+        elif command == "setfacl":
+            fs.set_acl(args.path, args.user, args.group, args.mask)
+            print(fs.get_acl(args.path))
+        elif command == "getfacl":
+            print(fs.get_acl(args.path))
         elif command in ("read", "read_file"):
             node = fs.file(args.path)
             fs.check_access(node, 4)
