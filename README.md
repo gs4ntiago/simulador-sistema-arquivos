@@ -7,11 +7,23 @@ O armazenamento e o estado do simulador ficam em memória durante a execução.
 
 **Etapa atual: 5 — Escalonamento de processos.**
 
+## Interface no navegador
+
+Abra a demonstração publicada em **https://gs4ntiago.github.io/simulador-sistema-arquivos/** (após a primeira execução bem-sucedida do workflow do GitHub Pages). Ela apresenta interações didáticas para as cinco etapas. A interface web é um demonstrador visual independente; os modelos completos e integrados estão na implementação Python abaixo.
+
+Para executar a interface localmente, na raiz do repositório:
+
+```bash
+python3 -m http.server 8000 --directory web
+```
+
+Depois acesse `http://localhost:8000`. Não há dependências de JavaScript nem serviço de backend. Para executar os modelos do simulador no terminal, use os comandos por etapa descritos neste README. A apresentação com roteiro e demonstrações está em [`APRESENTACAO_30_MIN.md`](APRESENTACAO_30_MIN.md).
+
 | Etapa | Tema | Como executar |
 | --- | --- | --- |
 | 1 | Sistema de arquivos, i-nodes e alocação de blocos | `python3 main.py` |
 | 2 | E/S de disco, escalonamento, SSD e RAID 5 | `python3 -m filesystem.disk_io` |
-| 3 | Modos de execução, autenticação, permissões, criptografia e integridade | `python3 main.py --security` |
+| 3 | Modos de execução, autenticação, ACLs, criptografia e integridade | `python3 main.py --security` |
 | 4 | RAM reservada, memória virtual, swap e compactação | `python3 main.py --memory` |
 | 5 (atual) | Prioridades, Round-Robin, syscalls, mutex e métricas | `python3 main.py --memory` |
 
@@ -233,11 +245,13 @@ write_file /home/carlos/segredo.txt "mensagem confidencial"
 ```
 
 A leitura de `config.sys` gera uma negativa registrada na auditoria. Scripts
-encerram ao primeiro erro. As permissões usam três dígitos octais para
-proprietário, grupo e outros. Diretórios exigem execução para travessia e
-escrita mais execução para alterar entradas. O proprietário também pode usar
-`chmod`. Cadastro, `chown`, diagnósticos físicos, falha e reconstrução de disco,
-`antivirus_scan` e `audit_log` exigem root em MODO_KERNEL.
+encerram ao primeiro erro. As permissões base usam três dígitos octais para
+proprietário, grupo e outros; ACLs nomeadas podem conceder acesso a usuários e
+grupos específicos com `setfacl` e `getfacl`. Diretórios exigem execução para
+travessia e escrita mais execução para alterar entradas. O proprietário pode
+usar `chmod` e configurar ACLs no próprio objeto. Cadastro, `chown`,
+diagnósticos físicos, falha e reconstrução de disco, `antivirus_scan` e
+`audit_log` exigem root em MODO_KERNEL.
 
 ### Criptografia em repouso
 
@@ -293,7 +307,7 @@ A reserva usa o primeiro intervalo livre que comporta o processo. O mapa mostra 
 
 Cada página lógica recebe um slot na partição de swap ao criar o processo. A primeira referência carrega uma página zerada. Quando as molduras acabam, a política global escolhe uma vítima entre todos os processos, grava seus bytes e reutiliza a moldura. A referência posterior à vítima lê os bytes no disco simulado da Etapa 2, com a configuração de HDD, SSD ou RAID da sessão. A partição fica após os blocos do sistema de arquivos. O encerramento devolve os slots e as molduras ao simulador.
 
-`translate_address --process NOME --page N --offset B` atualiza o histórico de acesso e informa o endereço físico absoluto em bytes. O deslocamento padrão é zero. `execute_step` aceita `"LOAD_DATA Página N"` e `"STORE_DATA Página N VALOR"` para ler ou gravar o primeiro byte da página (valor de 0 a 255). Em LRU, o instante do último uso corresponde ao número do acesso simulado. Na Segunda Chance, um acesso liga o bit de referência e a varredura circular limpa os bits até encontrar uma vítima.
+`translate_address --process NOME --page N --offset B` traduz um endereço paginado, atualiza o histórico e informa o endereço físico. Para processos críticos contíguos, `translate_address --process NOME --offset B` aplica segmentação com base e limite; deslocamentos fora do segmento são rejeitados. `execute_step` aceita `"LOAD_DATA Página N"` e `"STORE_DATA Página N VALOR"` para ler ou gravar o primeiro byte de uma página (valor de 0 a 255). Em LRU, o instante do último uso corresponde ao número do acesso simulado. Na Segunda Chance, um acesso liga o bit de referência e a varredura circular limpa os bits até encontrar uma vítima.
 
 `memory_status --reserved` mostra as lacunas e o maior bloco livre. `memory_status --virtual` distingue os bytes solicitados, a capacidade arredondada para páginas, o desperdício nas molduras residentes e as páginas enviadas ao disco. Use `memory_status` para consultar as duas regiões.
 
