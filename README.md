@@ -305,7 +305,12 @@ moldura foi acessada.
 
 Para combinar a memória com a segurança da Etapa 3, inicie com `--memory --security` e faça login. Cada usuário pode criar e acessar seus processos normais. O root pode operar sobre qualquer processo, criar processos críticos, ver o mapa reservado e executar a compactação.
 
-### Escalonamento de processos e perfil de E/S
+## Etapa 5 — Escalonamento de processos
+
+Esta etapa integra o escalonador à E/S das Etapas 2 e 3 e à memória paginada
+da Etapa 4. O estado inicial do processo é NOVO; ao iniciar a simulação, ele
+passa a PRONTO e percorre EXECUTANDO, BLOQUEADO e CONCLUÍDO conforme o burst,
+as syscalls e a disputa por mutex.
 
 No modo `--memory`, os processos também podem receber burst de CPU, prioridade
 e uma syscall de E/S. `schedule` executa prioridade fixa (número menor tem
@@ -335,10 +340,11 @@ thread_event --process App_Render --thread T1 --mutex Buffer --at 4 --action unl
 schedule --quantum 2
 ```
 
-Se o mutex estiver ocupado, o processo que disputa fica bloqueado e volta a
-PRONTO quando o dono libera o mutex. `mutex_lock --process NOME --thread T1
---mutex NOME` e `mutex_unlock --mutex NOME` também permitem operações diretas
-no terminal. O relatório calcula utilização da CPU considerando intervalos
+Se o mutex estiver ocupado, a thread que disputa fica bloqueada e é desbloqueada
+quando o dono libera o mutex. O processo só fica BLOQUEADO se todas as suas
+threads estiverem aguardando. `mutex_lock --process NOME --thread T1 --mutex
+NOME` e `mutex_unlock --mutex NOME` também permitem operações diretas no
+terminal. O relatório calcula utilização da CPU considerando intervalos
 ociosos durante E/S e eventos.
 
 ## Estrutura do projeto
