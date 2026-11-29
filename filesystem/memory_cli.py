@@ -15,7 +15,7 @@ Comandos de memória
   thread_event --process NOME --thread T1 --mutex NOME --at MS --action lock|unlock
   mutex_lock --process NOME --thread THREAD --mutex NOME
   mutex_unlock --mutex NOME
-  translate_address --process NOME --page N [--offset BYTES]
+  translate_address --process NOME [--page N] [--offset BYTES]
   execute_step --process NOME --instruction "LOAD_DATA Página N"
   execute_step --process NOME --instruction "STORE_DATA Página N VALOR"
   memory_status [--reserved | --virtual]
@@ -68,7 +68,7 @@ class MemoryCommands:
         terminate.add_argument("--name", required=True)
         translate = commands.add_parser("translate_address", add_help=False)
         translate.add_argument("--process", required=True)
-        translate.add_argument("--page", required=True, type=int)
+        translate.add_argument("--page", type=int)
         translate.add_argument("--offset", type=int, default=0)
         step = commands.add_parser("execute_step", add_help=False)
         step.add_argument("--process", required=True)
@@ -149,7 +149,14 @@ class MemoryCommands:
             if cmd == "terminate_process":
                 print(memory.terminate(process))
             elif cmd == "translate_address":
-                print(memory.access(process, args.page, args.offset))
+                if process.base is not None:
+                    if args.page is not None:
+                        raise FileSystemError("Processos segmentados usam --offset, sem --page.")
+                    print(memory.translate_segment(process, args.offset))
+                else:
+                    if args.page is None:
+                        raise FileSystemError("Processos paginados exigem --page.")
+                    print(memory.access(process, args.page, args.offset))
             else:
                 match = re.fullmatch(r"(LOAD_DATA|STORE_DATA)\s+p[áa]gina\s+(\d+)(?:\s+(\d+))?",
                                      args.instruction.strip(), re.IGNORECASE)
