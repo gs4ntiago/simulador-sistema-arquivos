@@ -11,6 +11,8 @@ O armazenamento e o estado do simulador ficam em memória durante a execução.
 
 Abra a demonstração publicada em **https://gs4ntiago.github.io/simulador-sistema-arquivos/** (após a primeira execução bem-sucedida do workflow do GitHub Pages). Ela apresenta interações didáticas para as cinco etapas. A interface web é um demonstrador visual independente; os modelos completos e integrados estão na implementação Python abaixo.
 
+Na primeira publicação, se o GitHub informar que Pages ainda não está habilitado, abra **Settings → Pages** no repositório e escolha **GitHub Actions** como origem de publicação. Depois, execute novamente o workflow **Publicar demonstração web** na aba **Actions**.
+
 Para executar a interface localmente, na raiz do repositório:
 
 ```bash
