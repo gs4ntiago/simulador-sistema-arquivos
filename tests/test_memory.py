@@ -29,6 +29,14 @@ class MemoryTests(unittest.TestCase):
         m.create("grande", 6144, "critical", "root")
         self.assertEqual(m.lookup("grande").base, 8192)
 
+    def test_segment_translation_uses_base_and_enforces_limit(self):
+        m = simulator()
+        m.create("driver", 2048, "critical", "root")
+        p = m.lookup("driver")
+        self.assertIn("endereço físico absoluto: 4296", m.translate_segment(p, 200))
+        with self.assertRaisesRegex(FileSystemError, "limite do segmento"):
+            m.translate_segment(p, 2048)
+
     def test_global_lru_and_swap_round_trip(self):
         for medium, raid, block_size in [("hdd", 0, 4096), ("ssd", 5, 3000), ("ssd", 0, 8192)]:
             with self.subTest(medium=medium, raid=raid, block_size=block_size):
